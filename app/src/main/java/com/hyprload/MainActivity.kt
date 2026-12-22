@@ -149,6 +149,8 @@ class MainActivity : Activity() {
                         }
                         try {
                             if (conn.responseCode != 206) error("Server stopped honoring Range requests")
+                            val expected = end - start + 1
+                            var received = 0L
                             RandomAccessFile(file, "rw").use { raf ->
                                 raf.seek(start)
                                 conn.inputStream.use { input ->
@@ -157,11 +159,13 @@ class MainActivity : Activity() {
                                         val n = input.read(buffer)
                                         if (n < 0) break
                                         raf.write(buffer, 0, n)
+                                        received += n
                                         val now = completed.addAndGet(n.toLong())
                                         ui.post { progress.progress = ((now * 1000) / total).toInt().coerceIn(0, 1000) }
                                     }
                                 }
                             }
+                            if (received != expected) error("Incomplete range: $received/$expected bytes")
                             return@submit
                         } finally {
                             conn.disconnect()
